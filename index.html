@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TrendBox</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;700;900&family=Golos+Text:wght@300;400;500&display=swap');
+
+:root {
+  --bg: #08080d;
+  --s1: #111118;
+  --s2: #191921;
+  --bd: rgba(255,255,255,0.06);
+  --t: #eeeef5;
+  --mu: #666685;
+  --r: #ff3355;
+  --g: #00e5b0;
+  --y: #ffe55c;
+  --p: #a060ff;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--t);
+  font-family: 'Golos Text', sans-serif;
+  font-size: 14px;
+  min-height: 100vh;
+}
+
+/* ── HEADER ── */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 32px;
+  border-bottom: 1px solid var(--bd);
+  position: sticky; top:0; z-index:40;
+  background: rgba(8,8,13,0.9);
+  backdrop-filter: blur(16px);
+}
+.logo {
+  font-family: 'Unbounded', sans-serif;
+  font-weight: 900; font-size: 18px; letter-spacing: -0.5px;
+}
+.logo span { color: var(--r); }
+
+.status-pill {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--s1);
+  border: 1px solid var(--bd);
+  border-radius: 100px; padding: 7px 16px;
+  font-size: 12px; font-weight: 500; color: var(--mu);
+  transition: all 0.3s;
+}
+.status-pill.live { border-color: rgba(0,229,176,0.3); color: var(--g); }
+.status-pill.loading { border-color: rgba(255,229,92,0.3); color: var(--y); }
+.status-pill.error { border-color: rgba(255,51,85,0.3); color: var(--r); }
+
+.dot { width:6px; height:6px; border-radius:50%; background:currentColor; }
+.dot.anim { animation: blink 1.2s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── MAIN ── */
+main { max-width: 1080px; margin: 0 auto; padding: 40px 32px 80px; }
+
+/* ── CONTROLS ── */
+.controls {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 36px; flex-wrap: wrap;
+}
+.tag-input {
+  background: var(--s1);
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 10px 16px;
+  color: var(--t);
+  font-family: 'Golos Text', sans-serif;
+  font-size: 13px;
+  width: 280px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.tag-input:focus { border-color: rgba(255,255,255,0.2); }
+.tag-input::placeholder { color: var(--mu); }
+
+.btn {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 24px;
+  border-radius: 10px;
+  font-family: 'Golos Text', sans-serif;
+  font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: all 0.2s;
+  border: none;
+}
+.btn-primary {
+  background: var(--r);
+  color: white;
+  box-shadow: 0 0 20px rgba(255,51,85,0.25);
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 24px rgba(255,51,85,0.4); }
+.btn-primary:disabled { opacity:0.4; cursor:not-allowed; transform:none; }
+
+.btn-ghost {
+  background: var(--s1);
+  color: var(--mu);
+  border: 1px solid var(--bd);
+}
+.btn-ghost:hover { color: var(--t); border-color: rgba(255,255,255,0.15); }
+
+/* ── LOADER ── */
+#loader {
+  display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 20px; padding: 80px 0;
+  text-align: center;
+}
+#loader.visible { display: flex; }
+.spinner {
+  width: 48px; height: 48px;
+  border: 2px solid var(--bd);
+  border-top-color: var(--r);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loader-text { font-family: 'Unbounded', sans-serif; font-size: 13px; color: var(--mu); }
+.loader-steps { font-size: 12px; color: var(--mu); }
+
+/* ── ERROR ── */
+#error-box {
+  display: none;
+  background: rgba(255,51,85,0.08);
+  border: 1px solid rgba(255,51,85,0.2);
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-bottom: 32px;
+  font-size: 13px; color: #ff8fa3;
+}
+#error-box.visible { display: block; }
+
+/* ── META ROW ── */
+.meta-row {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 24px;
+  opacity: 0; transition: opacity 0.4s;
+}
+.meta-row.visible { opacity: 1; }
+.meta-title {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 20px; font-weight: 700; letter-spacing: -0.5px;
+}
+.meta-info { font-size: 11px; color: var(--mu); }
+
+/* ── TREND GRID ── */
+#results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+/* ── TREND CARD ── */
+.trend-card {
+  background: var(--s1);
+  border: 1px solid var(--bd);
+  border-radius: 16px;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.4s, transform 0.4s, box-shadow 0.2s, border-color 0.2s;
+}
+.trend-card.visible {
+  opacity: 1; transform: translateY(0);
+}
+.trend-card:hover {
+  border-color: rgba(255,255,255,0.12);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+
+.card-header {
+  padding: 20px 20px 0;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+}
+.card-hashtag {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 15px; font-weight: 700; letter-spacing: -0.3px;
+}
+.confidence-badge {
+  font-size: 10px; font-weight: 600;
+  padding: 3px 10px; border-radius: 100px;
+  white-space: nowrap;
+}
+.conf-high { background: rgba(0,229,176,0.12); color: var(--g); border: 1px solid rgba(0,229,176,0.2); }
+.conf-mid  { background: rgba(255,229,92,0.12); color: var(--y); border: 1px solid rgba(255,229,92,0.2); }
+.conf-low  { background: rgba(255,51,85,0.12);  color: var(--r); border: 1px solid rgba(255,51,85,0.2); }
+
+.card-intent {
+  padding: 12px 20px 0;
+  font-size: 13px; color: var(--mu);
+  line-height: 1.5;
+}
+
+.card-stats {
+  display: flex; gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--bd);
+}
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat-v {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 14px; font-weight: 700;
+}
+.stat-l { font-size: 10px; color: var(--mu); text-transform: uppercase; letter-spacing: 0.5px; }
+
+.card-gifts { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 10px; }
+.gifts-label {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+  color: var(--mu); font-weight: 500; margin-bottom: 4px;
+}
+.gift-item {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--s2);
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.gift-item:hover { border-color: rgba(255,255,255,0.15); background: #1e1e28; }
+.gift-left { display: flex; align-items: center; gap: 10px; }
+.gift-emoji { font-size: 18px; }
+.gift-name { font-size: 13px; font-weight: 500; }
+.gift-price { font-size: 12px; color: var(--mu); margin-top: 1px; }
+.add-btn {
+  width: 26px; height: 26px; border-radius: 8px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid var(--bd);
+  color: var(--mu);
+  font-size: 16px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all 0.15s;
+  flex-shrink: 0;
+}
+.add-btn:hover { background: var(--r); border-color: var(--r); color: white; }
+
+/* ── EMPTY STATE ── */
+#empty {
+  display: flex;
+  flex-direction: column; align-items: center; justify-content: center;
+  padding: 100px 32px; text-align: center; gap: 16px;
+}
+.empty-icon { font-size: 48px; }
+.empty-title {
+  font-family: 'Unbounded', sans-serif;
+  font-size: 18px; font-weight: 700; letter-spacing: -0.3px;
+}
+.empty-sub { font-size: 14px; color: var(--mu); max-width: 340px; line-height: 1.6; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 28px; left: 50%;
+  transform: translateX(-50%) translateY(60px);
+  background: var(--s2); border: 1px solid var(--bd);
+  border-radius: 100px; padding: 11px 22px;
+  font-size: 13px; font-weight: 500;
+  transition: transform 0.35s cubic-bezier(.34,1.56,.64,1);
+  z-index: 99; white-space: nowrap;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 600px) {
+  header { padding: 14px 18px; }
+  main { padding: 24px 18px 60px; }
+  #results-grid { grid-template-columns: 1fr; }
+  .tag-input { width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Trend<span>Box</span></div>
+  <div class="status-pill" id="statusPill">
+    <div class="dot"></div>
+    <span id="statusText">Готов к запуску</span>
+  </div>
+</header>
+
+<main>
+  <div class="controls">
+    <input
+      class="tag-input"
+      id="hashtagInput"
+      type="text"
+      placeholder="Хэштеги: selfcare, haircare, wellness..."
+      value="selfcare,haircare,morningroutine,skincare,wellness"
+    />
+    <button class="btn btn-primary" id="fetchBtn" onclick="fetchTrends()">
+      ⚡ Получить тренды
+    </button>
+    <button class="btn btn-ghost" onclick="clearResults()">Сбросить</button>
+  </div>
+
+  <div id="error-box"></div>
+
+  <div id="loader">
+    <div class="spinner"></div>
+    <div class="loader-text" id="loaderText">Парсим TikTok...</div>
+    <div class="loader-steps" id="loaderSteps">Это займёт ~30 секунд</div>
+  </div>
+
+  <div id="empty">
+    <div class="empty-icon">📡</div>
+    <div class="empty-title">Нажми «Получить тренды»</div>
+    <div class="empty-sub">Система спарсит актуальные хэштеги из TikTok и с помощью AI определит, какие подарки сейчас максимально в тренде</div>
+  </div>
+
+  <div class="meta-row" id="metaRow">
+    <div class="meta-title">Горячие подборки</div>
+    <div class="meta-info" id="metaInfo"></div>
+  </div>
+
+  <div id="results-grid"></div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_BASE = window.location.origin; // или 'http://localhost:8000' если отдельно
+
+let isLoading = false;
+
+// ── STATUS PILL ──
+function setStatus(state, text) {
+  const pill = document.getElementById('statusPill');
+  const dot  = pill.querySelector('.dot');
+  const span = document.getElementById('statusText');
+  pill.className = 'status-pill ' + state;
+  dot.className  = 'dot' + (state === 'loading' ? ' anim' : '');
+  span.textContent = text;
+}
+
+// ── LOADER ──
+function showLoader(msg, sub) {
+  document.getElementById('empty').style.display = 'none';
+  document.getElementById('loader').classList.add('visible');
+  document.getElementById('loaderText').textContent = msg || 'Загрузка...';
+  document.getElementById('loaderSteps').textContent = sub || '';
+}
+function hideLoader() {
+  document.getElementById('loader').classList.remove('visible');
+}
+
+// ── FETCH ──
+async function fetchTrends() {
+  if (isLoading) return;
+  isLoading = true;
+
+  const input  = document.getElementById('hashtagInput').value.trim();
+  const btn    = document.getElementById('fetchBtn');
+  const errBox = document.getElementById('error-box');
+
+  btn.disabled = true;
+  errBox.className = 'error-box';
+  errBox.textContent = '';
+
+  clearResults(true);
+  setStatus('loading', 'Парсим TikTok...');
+  showLoader('Запускаем парсер TikTok', 'Шаг 1/3 — получаем тренды через Apify');
+
+  // Имитируем прогресс
+  const loaderText  = document.getElementById('loaderText');
+  const loaderSteps = document.getElementById('loaderSteps');
+  const steps = [
+    ['Запускаем Apify Actor...', 'Шаг 1/3 — парсинг TikTok Trends'],
+    ['Собираем хэштеги и метрики...', 'Шаг 2/3 — обработка данных'],
+    ['Claude анализирует тренды...', 'Шаг 3/3 — маппинг на подарки'],
+  ];
+  let si = 0;
+  const interval = setInterval(() => {
+    if (si < steps.length) {
+      loaderText.textContent  = steps[si][0];
+      loaderSteps.textContent = steps[si][1];
+      si++;
+    }
+  }, 5000);
+
+  try {
+    const params = input ? `?hashtags=${encodeURIComponent(input)}` : '';
+    const resp = await fetch(`${API_BASE}/api/trends${params}`);
+
+    clearInterval(interval);
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      throw new Error(err.detail || 'Ошибка сервера');
+    }
+
+    const data = await resp.json();
+    hideLoader();
+    renderResults(data);
+    setStatus('live', `Обновлено ${new Date(data.updated_at).toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'})}`);
+
+  } catch (e) {
+    clearInterval(interval);
+    hideLoader();
+    errBox.textContent = '⚠️ ' + (e.message || 'Неизвестная ошибка');
+    errBox.className = 'error-box visible';
+    setStatus('error', 'Ошибка');
+    document.getElementById('empty').style.display = 'flex';
+  } finally {
+    btn.disabled = false;
+    isLoading = false;
+  }
+}
+
+// ── RENDER ──
+function renderResults(data) {
+  const grid = document.getElementById('results-grid');
+  const meta = document.getElementById('metaRow');
+  const metaInfo = document.getElementById('metaInfo');
+
+  grid.innerHTML = '';
+  meta.classList.add('visible');
+  metaInfo.textContent = `${data.analyses.length} трендов · ${data.trends_raw.length} хэштегов`;
+
+  data.analyses.forEach((analysis, i) => {
+    const raw = data.trends_raw.find(t => t.hashtag === analysis.hashtag);
+    const card = buildCard(analysis, raw, i);
+    grid.appendChild(card);
+    // Staggered reveal
+    setTimeout(() => card.classList.add('visible'), 60 * i);
+  });
+}
+
+function buildCard(analysis, raw, idx) {
+  const card = document.createElement('div');
+  card.className = 'trend-card';
+
+  const conf = analysis.confidence;
+  const confClass = conf >= 0.85 ? 'conf-high' : conf >= 0.65 ? 'conf-mid' : 'conf-low';
+  const confLabel = conf >= 0.85 ? `✓ ${Math.round(conf*100)}%` : `~ ${Math.round(conf*100)}%`;
+
+  const views  = raw ? fmtNum(raw.views) : '—';
+  const videos = raw ? fmtNum(raw.videos_count) : '—';
+  const growth = raw?.growth_pct != null ? `+${raw.growth_pct.toFixed(1)}%` : '—';
+
+  const giftsHtml = analysis.gift_ideas.slice(0, 3).map(g => `
+    <div class="gift-item" onclick="toastMsg('✅ «${g.name}» добавлен в подборку')">
+      <div class="gift-left">
+        <div class="gift-emoji">${g.emoji}</div>
+        <div>
+          <div class="gift-name">${g.name}</div>
+          <div class="gift-price">${g.price_min.toLocaleString('ru-RU')} – ${g.price_max.toLocaleString('ru-RU')} ₽</div>
+        </div>
+      </div>
+      <div class="add-btn">+</div>
+    </div>
+  `).join('');
+
+  card.innerHTML = `
+    <div class="card-header">
+      <div class="card-hashtag">#${analysis.hashtag}</div>
+      <div class="confidence-badge ${confClass}">${confLabel}</div>
+    </div>
+    <div class="card-intent">${analysis.intent}</div>
+    <div class="card-stats">
+      <div class="stat">
+        <div class="stat-v">${views}</div>
+        <div class="stat-l">Просмотры</div>
+      </div>
+      <div class="stat">
+        <div class="stat-v">${videos}</div>
+        <div class="stat-l">Видео</div>
+      </div>
+      <div class="stat">
+        <div class="stat-v" style="color:${growth !== '—' ? 'var(--g)' : 'var(--mu)'}">${growth}</div>
+        <div class="stat-l">Рост</div>
+      </div>
+    </div>
+    <div class="card-gifts">
+      <div class="gifts-label">🎁 Подходящие подарки</div>
+      ${giftsHtml}
+    </div>
+  `;
+
+  return card;
+}
+
+// ── HELPERS ──
+function clearResults(keepLoader = false) {
+  document.getElementById('results-grid').innerHTML = '';
+  document.getElementById('metaRow').classList.remove('visible');
+  if (!keepLoader) {
+    document.getElementById('empty').style.display = 'flex';
+    document.getElementById('loader').classList.remove('visible');
+  }
+}
+
+function fmtNum(n) {
+  if (n >= 1_000_000_000) return (n / 1_000_000_000).toFixed(1) + 'B';
+  if (n >= 1_000_000)     return (n / 1_000_000).toFixed(1) + 'M';
+  if (n >= 1_000)         return (n / 1_000).toFixed(0) + 'K';
+  return String(n);
+}
+
+function toastMsg(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// ── CHECK HEALTH ON LOAD ──
+(async () => {
+  try {
+    const r = await fetch(`${API_BASE}/api/health`);
+    const d = await r.json();
+    if (d.mode === 'mock') {
+      setStatus('', 'Mock-режим (без API ключей)');
+    } else {
+      setStatus('live', 'Live · API подключены');
+    }
+  } catch {
+    // backend not running
+    setStatus('error', 'Backend недоступен');
+  }
+})();
+</script>
+</body>
+</html>
